@@ -1,0 +1,7 @@
+Operating System Full Name: Isiah's Operating System
+
+Unique Module: Uniprocessor Scheduling
+Minimum Scope: FCFS, SJF, SRT, Priority, and Round Robin with an adjustable quantum, with a text Gantt chart and average waiting and turnaround times.
+
+Derived from Linux Distro with Basic Microkernel Requirements (Refer to Guidelines)
+Derived Linux Distro: 
