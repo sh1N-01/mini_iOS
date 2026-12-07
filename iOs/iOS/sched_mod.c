@@ -429,7 +429,8 @@ static void axis_put(char *axis, int col, int value)
 }
 
 /* Block-style Gantt chart (Japos). Consecutive ticks of one process form
- * one block, and tick numbers sit under the block boundaries. Long charts
+ * one block filled with dots around its label, and tick numbers sit
+ * under the block boundaries. Long charts
  * wrap into rows of GANTT_ROW ticks so they fit an 80-column console. */
 static void print_gantt_row(Out *o, const Result *r, int from, int to)
 {
@@ -460,8 +461,10 @@ static void print_gantt_row(Out *o, const Result *r, int from, int to)
         L = (int)strlen(lab);
         pad = (w - L) / 2;
 
+        /* The empty space inside a block is filled with dots, with the
+         * label in the middle. */
         for (int k = 0; k < w; k++)
-            bar[bl++] = (k >= pad && k < pad + L) ? lab[k - pad] : ' ';
+            bar[bl++] = (k >= pad && k < pad + L) ? lab[k - pad] : '.';
         bar[bl++] = '|';
 
         axis_put(axis, TICK_WIDTH * (s - from), s);
@@ -485,6 +488,53 @@ static void print_gantt(Out *o, const Result *r)
         if (from > 0)
             out_print(o, "\n");
         print_gantt_row(o, r, from, to);
+    }
+}
+
+/* Per-process timeline (Japos): x axis = time, y axis = PID, one row per
+ * process like a project-style Gantt chart.
+ *   ### the process is running at that tick
+ *   ... the process has arrived and is waiting in the ready queue
+ *   (blank) not arrived yet, or already finished
+ * Wraps into rows of GANTT_ROW ticks like the block chart. */
+static void print_timeline(Out *o, const Result *r)
+{
+    static char line[16 + GANTT_ROW * TICK_WIDTH + 8];
+
+    out_print(o, "Timeline (x = time, y = PID)   ### running   ... waiting   blank = not arrived / done\n");
+    for (int from = 0; from < r->ticks; from += GANTT_ROW) {
+        int to = from + GANTT_ROW;
+        int len;
+        if (to > r->ticks)
+            to = r->ticks;
+
+        /* time axis: tick number above each cell */
+        len = 6 + TICK_WIDTH * (to - from) + 4;
+        memset(line, ' ', (size_t)len);
+        line[len] = '\0';
+        memcpy(line, "Time", 4);
+        for (int t = from; t <= to; t++)
+            axis_put(line, 5 + TICK_WIDTH * (t - from), t);
+        for (int k = len - 1; k >= 0 && line[k] == ' '; k--)
+            line[k] = '\0';
+        out_print(o, "\n%s\n", line);
+
+        for (int i = 0; i < wl.count; i++) {
+            const Process *p = &wl.procs[i];
+            int n = sprintf(line, "P%-4d|", p->pid);
+            for (int t = from; t < to; t++) {
+                const char *cell = "   ";
+                if (r->gantt[t] == p->pid)
+                    cell = "###";
+                else if (t >= p->arrival && t < r->finish[i])
+                    cell = "...";
+                memcpy(line + n, cell, 3);
+                line[n + 3] = '|';
+                n += TICK_WIDTH;
+            }
+            line[n] = '\0';
+            out_print(o, "%s\n", line);
+        }
     }
 }
 
@@ -547,6 +597,8 @@ static void run_one(Out *o, Algorithm alg)
 
     out_print(o, "\n%s  (quantum = %d)\n", alg_name[alg], wl.quantum);
     print_gantt(o, &r);
+    out_print(o, "\n");
+    print_timeline(o, &r);
     out_print(o, "\n");
     print_table(o, &r);
     remember_run(alg, &r);
