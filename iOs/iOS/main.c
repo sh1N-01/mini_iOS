@@ -259,6 +259,7 @@ int main(void)
 
     setvbuf(stdout, NULL, _IONBF, 0);
     kernel_boot();
+    boot_splash(1);
     sched_service_system_tasks();
 
     while (kernel_alive) {
