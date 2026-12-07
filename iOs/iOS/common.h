@@ -1,7 +1,5 @@
 /* ===================================================================
- *  common.h  -  definitions shared by the kernel, the shell and EVERY
- *  module.  This is the team's contract: if you change something here,
- *  tell everyone and rebuild everything.
+ *  common.h  -  Definitions shared by the kernel, shell, and modules.
  *  Owner: Surban (Project Lead / System Integrator)
  * =================================================================== */
 #ifndef COMMON_H
@@ -10,17 +8,15 @@
 /* ---- system constants (named, so a defense tweak is a one-line edit) ---- */
 #define NUM_CPUS      1       /* virtual CPUs. Try 2 and watch top/ps change */
 #define TICK_RATE_HZ  10      /* simulated timer ticks per second            */
+#define RR_QUANTUM    1       /* Round Robin time slice in ticks             */
 #define MAX_PROCS     16      /* slot 0 is the kernel -> 15 usable PIDs      */
 #define NAME_LEN      16      /* process / module name, incl. '\0'           */
 #define MAILBOX_SIZE  8       /* messages queued per process                 */
-#define MAX_PAYLOAD   4096    /* bytes of text/data carried by one message   */
+#define MAX_PAYLOAD   16384    /* bytes of text/data carried by one message   */
 
 #define PID_KERNEL    0       /* messages sent to PID 0 go to the kernel     */
 
-/* ---- message types ------------------------------------------------------
- * Requests to the kernel carry their arguments as text in the payload,
- * exactly as typed after the command word (e.g. "step 3" -> payload "3").
- * -------------------------------------------------------------------- */
+/* ---- message types ------------------------------------------------------ */
 typedef enum {
     MSG_NONE = 0,
 
@@ -33,7 +29,7 @@ typedef enum {
     MSG_PAUSE_REQ,
     MSG_STEP_REQ,        /* payload: "" or "<n>"                       */
     MSG_RESUME_REQ,
-    MSG_SPAWN_REQ,       /* payload: "<name> [burst_ticks]"            */
+    MSG_SPAWN_REQ,       /* payload: "<name> [burst_ticks]" or "list"  */
     MSG_KILL_REQ,        /* payload: "<pid>"                           */
     MSG_RUN_REQ,         /* payload: "<module>"                        */
     MSG_SHUTDOWN_REQ,
@@ -44,7 +40,7 @@ typedef enum {
     /* shell -> module */
     MSG_MODULE_CMD,      /* payload: the full command line as typed    */
 
-    /* module -> kernel / shell (names taken from Fig. 4.2 of the proposal) */
+    /* module -> kernel / shell */
     MSG_TRACE_LOG,       /* module -> kernel: append payload to trace  */
     MSG_TOP_REPLY,       /* module -> kernel: payload = its line in top */
     MSG_SCHED_RESULT     /* module -> shell : text to print (Gantt...) */
