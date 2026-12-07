@@ -180,5 +180,6 @@ void        sys_list_modules(char *buf, size_t size);
 /* ------------------------------------------------------------------ */
 void shell_task(int self);
 void sched_mod_task(int self);
+void boot_splash(int n);
 
 #endif /* KERNEL_H */

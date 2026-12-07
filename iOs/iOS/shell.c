@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <windows.h>
 #include <ctype.h>
 #include "kernel.h"
 
@@ -77,8 +78,11 @@ static void shell_execute(int self, char *input)
     if (strcmp(cmd, "help") == 0 || strcmp(cmd, "?") == 0)  { shell_help(); return; }
     if (strcmp(cmd, "clear") == 0) { system("cls"); return; }
     if (strcmp(cmd, "exit") == 0) {
-        puts("Shutting down iOS...");
+        boot_splash(0);
         sys_send(self, PID_KERNEL, MSG_SHUTDOWN_REQ, "");
+        Sleep(250);
+        printf("\n\nPurging complete. See you next time!\n\n");
+        Sleep(1000);
         shell_awaiting = 1;
         return;
     }
