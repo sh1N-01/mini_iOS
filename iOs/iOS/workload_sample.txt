@@ -1,0 +1,9 @@
+# iOS scheduling module - sample workload file
+# Load it with:  sched load workload_sample.txt
+# One process per line:  <pid> <arrival> <burst> <priority>
+# (higher priority number = higher priority; lines starting with # are ignored)
+1 0 5 2
+2 2 3 4
+3 3 1 5
+4 4 8 1
+5 6 4 3
