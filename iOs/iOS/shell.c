@@ -20,17 +20,17 @@ static const struct {
     int         type;
     const char *usage;
 } KCMDS[] = {
-    { "ps",     MSG_PS_REQ,     "ps [pid]           list processes, or show one PCB in full" },
-    { "top",    MSG_TOP_REQ,    "top                one snapshot: processes, CPUs, memory, module" },
-    { "time",   MSG_TIME_REQ,   "time               uptime in ticks and seconds" },
-    { "mem",    MSG_MEM_REQ,    "mem                memory block usage" },
-    { "spawn",  MSG_SPAWN_REQ,  "spawn <name> [n]   spawn scripted preset or custom burst task" },
-    { "kill",   MSG_KILL_REQ,   "kill <pid>         terminate a user process" },
-    { "trace",  MSG_TRACE_REQ,  "trace [on|off|dump|N]  switch the log, dump it all, or the last N" },
-    { "pause",  MSG_PAUSE_REQ,  "pause              stop scheduling (shell stays responsive)" },
-    { "step",   MSG_STEP_REQ,   "step [n]           advance n ticks (default 1), then pause" },
-    { "resume", MSG_RESUME_REQ, "resume             return to free-running" },
-    { "run",    MSG_RUN_REQ,    "run <module>       start a module as its own task" }
+    { "ps",     MSG_PS_REQ,     "ps [pid]                   list processes, or show one PCB in full" },
+    { "top",    MSG_TOP_REQ,    "top                        one snapshot: processes, CPUs, memory, module" },
+    { "time",   MSG_TIME_REQ,   "time                       uptime in ticks and seconds" },
+    { "mem",    MSG_MEM_REQ,    "mem                        memory block usage" },
+    { "spawn",  MSG_SPAWN_REQ,  "spawn <name> [n]           spawn scripted preset or custom burst task" },
+    { "kill",   MSG_KILL_REQ,   "kill <pid>                 terminate a user process" },
+    { "trace",  MSG_TRACE_REQ,  "trace [on|off|dump|N]      switch the log, dump it all, or the last N" },
+    { "pause",  MSG_PAUSE_REQ,  "pause                      stop scheduling (shell stays responsive)" },
+    { "step",   MSG_STEP_REQ,   "step [n]                   advance n ticks (default 1), then pause" },
+    { "resume", MSG_RESUME_REQ, "resume                     return to free-running" },
+    { "run",    MSG_RUN_REQ,    "run <module>               start a module as its own task" }
 };
 #define NKCMDS (sizeof(KCMDS) / sizeof(KCMDS[0]))
 
@@ -46,12 +46,12 @@ static void shell_help(void)
     size_t i;
 
     puts("Commands:");
-    puts("  help               show this list");
-    puts("  clear              clear the screen");
+    puts("  help                       show this list");
+    puts("  clear                      clear the screen");
     for (i = 0; i < NKCMDS; i++) {
         printf("  %s\n", KCMDS[i].usage);
     }
-    puts("  exit               shut down iOS");
+    puts("  exit                       shut down iOS");
     sys_list_modules(mods, sizeof(mods));
     printf("Modules for 'run': %s\n", mods);
     puts("A running module adds its own commands (e.g. 'sched help').");
