@@ -26,7 +26,7 @@ static const struct {
     { "mem",    MSG_MEM_REQ,    "mem                memory block usage" },
     { "spawn",  MSG_SPAWN_REQ,  "spawn <name> [n]   spawn scripted preset or custom burst task" },
     { "kill",   MSG_KILL_REQ,   "kill <pid>         terminate a user process" },
-    { "trace",  MSG_TRACE_REQ,  "trace [on|off|N]   switch the log, or dump the last N events" },
+    { "trace",  MSG_TRACE_REQ,  "trace [on|off|dump|N]  switch the log, dump it all, or the last N" },
     { "pause",  MSG_PAUSE_REQ,  "pause              stop scheduling (shell stays responsive)" },
     { "step",   MSG_STEP_REQ,   "step [n]           advance n ticks (default 1), then pause" },
     { "resume", MSG_RESUME_REQ, "resume             return to free-running" },
