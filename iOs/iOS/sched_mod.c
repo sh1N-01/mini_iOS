@@ -428,63 +428,50 @@ static void axis_put(char *axis, int col, int value)
     memcpy(axis + col, tmp, (size_t)len);
 }
 
-/* Block-style Gantt chart (Japos). Consecutive ticks of one process form
- * one block, and tick numbers sit under the block boundaries. Long charts
- * wrap into rows of GANTT_ROW ticks so they fit an 80-column console. */
-static void print_gantt_row(Out *o, const Result *r, int from, int to)
+/* Per-process timeline (Japos): x axis = time, y axis = PID, one row per
+ * process like a project-style Gantt chart.
+ *   ### the process is running at that tick
+ *   ... the process has arrived and is waiting in the ready queue
+ *   (blank) not arrived yet, or already finished
+ * Wraps into rows of GANTT_ROW ticks like the block chart. */
+static void print_timeline(Out *o, const Result *r)
 {
-    static char bar[GANTT_ROW * TICK_WIDTH + 2];
-    static char axis[GANTT_ROW * TICK_WIDTH + 8];
-    int alen = TICK_WIDTH * (to - from) + 5;
-    int bl = 0;
-    int t = from;
+    static char line[16 + GANTT_ROW * TICK_WIDTH + 8];
 
-    memset(axis, ' ', (size_t)alen);
-    axis[alen] = '\0';
-
-    bar[bl++] = '|';
-    while (t < to) {
-        int v = r->gantt[t];
-        int s = t;
-        int w, L, pad;
-        char lab[8];
-
-        while (t < to && r->gantt[t] == v)
-            t++;
-
-        w = TICK_WIDTH * (t - s) - 1;
-        if (v == IDLE)
-            strcpy(lab, "--");
-        else
-            sprintf(lab, "P%d", v);
-        L = (int)strlen(lab);
-        pad = (w - L) / 2;
-
-        for (int k = 0; k < w; k++)
-            bar[bl++] = (k >= pad && k < pad + L) ? lab[k - pad] : ' ';
-        bar[bl++] = '|';
-
-        axis_put(axis, TICK_WIDTH * (s - from), s);
-    }
-    axis_put(axis, TICK_WIDTH * (to - from), to);
-    bar[bl] = '\0';
-
-    /* trim trailing spaces of the axis line */
-    for (int k = alen - 1; k >= 0 && axis[k] == ' '; k--)
-        axis[k] = '\0';
-
-    out_print(o, "%s\n%s\n", bar, axis);
-}
-
-static void print_gantt(Out *o, const Result *r)
-{
+    out_print(o, "Timeline (x = time, y = PID)   ### running   ... waiting   blank = not arrived / done\n");
     for (int from = 0; from < r->ticks; from += GANTT_ROW) {
         int to = from + GANTT_ROW;
+        int len;
         if (to > r->ticks)
             to = r->ticks;
-        if (from > 0)
-            out_print(o, "\n");
-        print_gantt_row(o, r, from, to);
+
+        /* time axis: tick number above each cell */
+        len = 6 + TICK_WIDTH * (to - from) + 4;
+        memset(line, ' ', (size_t)len);
+        line[len] = '\0';
+        memcpy(line, "Time", 4);
+        for (int t = from; t <= to; t++)
+            axis_put(line, 5 + TICK_WIDTH * (t - from), t);
+        for (int k = len - 1; k >= 0 && line[k] == ' '; k--)
+            line[k] = '\0';
+        out_print(o, "\n%s\n", line);
+
+        for (int i = 0; i < wl.count; i++) {
+            const Process *p = &wl.procs[i];
+            int n = sprintf(line, "P%-4d|", p->pid);
+            for (int t = from; t < to; t++) {
+                const char *cell = "   ";
+                if (r->gantt[t] == p->pid)
+                    cell = "###";
+                else if (t >= p->arrival && t < r->finish[i])
+                    cell = "...";
+                memcpy(line + n, cell, 3);
+                line[n + 3] = '|';
+                n += TICK_WIDTH;
+            }
+            line[n] = '\0';
+            out_print(o, "%s\n", line);
+        }
     }
 }
 
@@ -523,7 +510,7 @@ static void print_run(Out *o, Algorithm alg)
     static Result r;
     simulate(alg, &r);
     out_print(o, "\n%s  (quantum = %d)\n", alg_name[alg], wl.quantum);
-    print_gantt(o, &r);
+    print_timeline(o, &r);
     out_print(o, "\n");
     print_table(o, &r);
 }
@@ -546,7 +533,8 @@ static void run_one(Out *o, Algorithm alg)
                 r.avg_wait, r.avg_turnaround, r.avg_response);
 
     out_print(o, "\n%s  (quantum = %d)\n", alg_name[alg], wl.quantum);
-    print_gantt(o, &r);
+    out_print(o, "\n");
+    print_timeline(o, &r);
     out_print(o, "\n");
     print_table(o, &r);
     remember_run(alg, &r);
@@ -569,7 +557,7 @@ static void cmd_help(Out *o)
         "  sched presets                                  describe the preset workloads\n"
         "  sched clear                                    remove all processes\n"
         "  sched quantum <n>                              set the RR quantum (MLFQ level 0)\n"
-        "  sched run <fcfs|sjf|srt|prio|rr|mlfq>         run one algorithm\n"
+        "  sched run <fcfs|sjf|srt|prio|rr|mlfq>          run one algorithm\n"
         "  sched compare                                  run every algorithm on the same workload\n");
 }
 

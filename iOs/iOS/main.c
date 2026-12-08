@@ -142,7 +142,9 @@ static void handle_request(const Message *m)
                     mod->name, mod->pid);
         } else {
             pid = proc_create(mod->name, mod->entry, 0, 0, 1);
-            if (pid < 0) {
+            if (pid == PROC_ERR_NOMEM) {
+                bprintf(out, sizeof(out), "run: out of memory (no free block for %s)", mod->name);
+            } else if (pid < 0) {
                 bprintf(out, sizeof(out), "run: process table full");
             } else {
                 mod->pid = pid;
@@ -242,6 +244,7 @@ void sys_list_modules(char *buf, size_t size)
 /* ------------------------------------------------------------------ */
 static void kernel_boot(void)
 {
+    mem_init();
     proc_table_init();
     timer_init();
     sched_init();

@@ -1,5 +1,6 @@
 /* ===================================================================
- *  kernel_ops.c  -  Mailboxes/IPC, trace buffer, top, mem stub,
+ *  kernel_ops.c  -  Mailboxes/IPC, trace buffer, top, fixed-block
+ *                   memory manager + mem,
  *                   and module registration hook.
  *  Owner: Yee
  * =================================================================== */
@@ -23,6 +24,9 @@ static int           module_count  = 0;
 static char          trace_buf[TRACE_SIZE][TRACE_LINE];
 static unsigned long trace_count   = 0;
 static int           trace_enabled = 1;
+
+#define MEM_FREE (-1)
+static int           block_owner[MEM_BLOCKS];   /* D3: MEM - owner PID per block */
 
 /* ------------------------------------------------------------------ */
 /*  Trace Log                                                          */
@@ -48,8 +52,12 @@ void cmd_trace(const char *arg, char *out, size_t size)
 
     if (strcmp(arg, "on") == 0)  { trace_enabled = 1; bprintf(out, size, "trace on");  return; }
     if (strcmp(arg, "off") == 0) { trace_enabled = 0; bprintf(out, size, "trace off"); return; }
-    if (*arg && atoi(arg) > 0) n = (unsigned long)atoi(arg);
-    if (n > 40) n = 40;
+    if (strcmp(arg, "dump") == 0) {
+        n = TRACE_SIZE;                       /* whole circular buffer     */
+    } else {
+        if (*arg && atoi(arg) > 0) n = (unsigned long)atoi(arg);
+        if (n > 40) n = 40;
+    }
 
     avail = trace_count < TRACE_SIZE ? trace_count : TRACE_SIZE;
     if (n > avail) n = avail;
@@ -162,14 +170,104 @@ void cmd_top(char *out, size_t size)
                 cpus[c].current ? cpus[c].current->name : "idle");
     }
 
-    bprintf(out, size, "\nMEMORY\n  total/used/free blocks: [TODO Yee]\n");
+    {
+        int used = mem_used();
+        format_bar(b, sizeof(b), used * 100 / MEM_BLOCKS);
+        bprintf(out, size, "\nMEMORY\n  total/used/free blocks: %d/%d/%d  %s\n",
+                MEM_BLOCKS, used, MEM_BLOCKS - used, b);
+    }
     bprintf(out, size, "\nMODULE\n  %s\n",
             module_metrics[0] ? module_metrics : "(no metrics reported yet)");
 }
 
 void cmd_mem(char *out, size_t size)
 {
-    bprintf(out, size, "mem: not implemented yet  [TODO Yee: fixed-block manager]");
+    int  i, used = mem_used();
+    char b[32];
+
+    format_bar(b, sizeof(b), used * 100 / MEM_BLOCKS);
+    bprintf(out, size, "Memory pool: %d blocks x %d B = %d B\n",
+            MEM_BLOCKS, MEM_BLOCK_SIZE, MEM_BLOCKS * MEM_BLOCK_SIZE);
+    bprintf(out, size, "Used: %d/%d  %s   Free: %d\n\n",
+            used, MEM_BLOCKS, b, MEM_BLOCKS - used);
+
+    /* block-style map: one cell per block, owner PID or '..' if free */
+    bprintf(out, size, "Block map (8 per row, '..' = free):\n");
+    for (i = 0; i < MEM_BLOCKS; i++) {
+        if (i % 8 == 0) bprintf(out, size, "  %02d: ", i);
+        if (block_owner[i] == MEM_FREE) bprintf(out, size, "[.. ]");
+        else                            bprintf(out, size, "[P%-2d]", block_owner[i]);
+        if (i % 8 == 7 || i == MEM_BLOCKS - 1) bprintf(out, size, "\n");
+    }
+
+    /* per-process holdings (counted from the pool, not trusted from PCB) */
+    bprintf(out, size, "\n  PID  NAME             BLOCKS\n");
+    for (i = 1; i < MAX_PROCS; i++) {
+        int j, n = 0;
+        for (j = 0; j < MEM_BLOCKS; j++) if (block_owner[j] == i) n++;
+        if (n > 0) {
+            bprintf(out, size, "  %3d  %-15s  %d\n", i, pcb[i].name, n);
+        }
+    }
+    if (used == 0) bprintf(out, size, "  (no blocks allocated)\n");
+}
+
+/* ------------------------------------------------------------------ */
+/*  Fixed-Block Memory Manager                                         */
+/*  The pool is MEM_BLOCKS equal-sized blocks. Each entry of           */
+/*  block_owner[] holds the PID that owns that block, or MEM_FREE.     */
+/*  Because every block is the same size there is no external          */
+/*  fragmentation: any n free blocks satisfy a request for n.          */
+/* ------------------------------------------------------------------ */
+void mem_init(void)
+{
+    int i;
+    for (i = 0; i < MEM_BLOCKS; i++) block_owner[i] = MEM_FREE;
+}
+
+int mem_used(void)
+{
+    int i, n = 0;
+    for (i = 0; i < MEM_BLOCKS; i++) if (block_owner[i] != MEM_FREE) n++;
+    return n;
+}
+
+int mem_alloc(int pid, int n)
+{
+    int i, free_n;
+
+    if (n <= 0) return 0;
+    free_n = MEM_BLOCKS - mem_used();
+    if (free_n < n) {
+        trace_log("mem: alloc FAILED pid %d wants %d, free %d", pid, n, free_n);
+        return -1;
+    }
+    for (i = 0; i < MEM_BLOCKS && n > 0; i++) {   /* first fit */
+        if (block_owner[i] == MEM_FREE) {
+            block_owner[i] = pid;
+            n--;
+        }
+    }
+    trace_log("mem: alloc %d block(s) -> pid %d (free %d)",
+              free_n - (MEM_BLOCKS - mem_used()), pid, MEM_BLOCKS - mem_used());
+    return 0;
+}
+
+int mem_free(int pid)
+{
+    int i, n = 0;
+
+    for (i = 0; i < MEM_BLOCKS; i++) {
+        if (block_owner[i] == pid) {
+            block_owner[i] = MEM_FREE;
+            n++;
+        }
+    }
+    if (n > 0) {
+        trace_log("mem: freed %d block(s) from pid %d (free %d)",
+                  n, pid, MEM_BLOCKS - mem_used());
+    }
+    return n;
 }
 
 /* ------------------------------------------------------------------ */

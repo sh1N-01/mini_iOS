@@ -15,6 +15,10 @@
 #define TRACE_LINE     96
 #define MAX_STEPS      6                     /* max steps in scripted job */
 #define PF_SYSTEM      0x1                   /* PCB flag: system task     */
+#define MEM_BLOCKS     32                    /* fixed blocks in the pool  */
+#define MEM_BLOCK_SIZE 64                    /* bytes per block (display) */
+#define PROC_ERR_FULL  -1                    /* proc_create: no PCB slot  */
+#define PROC_ERR_NOMEM -2                    /* proc_create: out of memory*/
 
 /* ------------------------------------------------------------------ */
 /*  Core Kernel Types                                                  */
@@ -151,6 +155,11 @@ void    trace_log(const char *fmt, ...);
 void    cmd_trace(const char *arg, char *out, size_t size);
 void    cmd_top(char *out, size_t size);
 void    cmd_mem(char *out, size_t size);
+
+void    mem_init(void);
+int     mem_alloc(int pid, int n);   /* 0 = ok, -1 = not enough free blocks */
+int     mem_free(int pid);           /* returns number of blocks released   */
+int     mem_used(void);
 
 int     mb_push(Mailbox *mb, const Message *m);
 int     mb_pop(Mailbox *mb, Message *m);

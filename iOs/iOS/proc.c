@@ -116,7 +116,12 @@ static int alloc_pcb_slot(void)
 int proc_create(const char *name, TaskFn entry, int flags, int burst, int mem_blocks)
 {
     int pid = alloc_pcb_slot();
-    if (pid < 0) return -1;
+    if (pid < 0) return PROC_ERR_FULL;
+
+    /* Memory hook (Yee): reclaim anything a reused EXIT slot still holds,
+     * then take this process's blocks from the fixed-block pool. */
+    mem_free(pid);
+    if (mem_alloc(pid, mem_blocks) < 0) return PROC_ERR_NOMEM;
 
     memset(&pcb[pid], 0, sizeof(Pcb));
     memset(&mbox[pid], 0, sizeof(Mailbox));
@@ -164,6 +169,8 @@ void proc_terminate(int pid)
     pcb[pid].burst_left   = 0;
     pcb[pid].io_wait_left = 0;
     memset(&mbox[pid], 0, sizeof(Mailbox));
+    mem_free(pid);                 /* Memory hook (Yee): return blocks */
+    pcb[pid].mem_blocks = 0;
     module_notify_exit(pid);
 }
 
@@ -286,6 +293,11 @@ void cmd_spawn(const char *arg, char *out, size_t size)
         if (wp) {
             int total_cpu = compute_total_cpu_ticks(wp->steps, wp->step_count);
             int pid = proc_create(wp->name, NULL, 0, total_cpu, wp->mem_blocks);
+            if (pid == PROC_ERR_NOMEM) {
+                bprintf(out, size, "spawn: out of memory (%s needs %d block(s), %d free)",
+                        wp->name, wp->mem_blocks, MEM_BLOCKS - mem_used());
+                return;
+            }
             if (pid < 0) {
                 bprintf(out, size, "spawn: process table full (MAX_PROCS=%d)", MAX_PROCS);
                 return;
@@ -307,7 +319,9 @@ void cmd_spawn(const char *arg, char *out, size_t size)
     if (burst < 1) burst = 5;
     {
         int pid = proc_create(name, NULL, 0, burst, 1);
-        if (pid < 0) {
+        if (pid == PROC_ERR_NOMEM) {
+            bprintf(out, size, "spawn: out of memory (needs 1 block, 0 free)");
+        } else if (pid < 0) {
             bprintf(out, size, "spawn: process table full (MAX_PROCS=%d)", MAX_PROCS);
         } else {
             bprintf(out, size,
