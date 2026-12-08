@@ -77,13 +77,16 @@ static void shell_execute(int self, char *input)
 
     if (strcmp(cmd, "help") == 0 || strcmp(cmd, "?") == 0)  { shell_help(); return; }
     if (strcmp(cmd, "clear") == 0) { system("cls"); return; }
-    if (strcmp(cmd, "exit") == 0) {
-        boot_splash(0);
-        sys_send(self, PID_KERNEL, MSG_SHUTDOWN_REQ, "");
-        Sleep(250);
-        printf("\n\nPurging complete. See you next time!\n\n");
-        Sleep(1000);
-        shell_awaiting = 1;
+    if (strcmp(cmd, "isiah") == 0) {
+        FILE *fp = fopen("helpertext.txt", "r");
+        char buf[256];
+        if (fp) {
+            while (fgets(buf, sizeof(buf), fp)) fputs(buf, stdout);
+            putchar('\n');
+            fclose(fp);
+        } else {
+            puts("error: file not found");
+        }
         return;
     }
 
