@@ -49,5 +49,6 @@ void boot_splash(int n)
             printf("] %3d%%", pct);
             Sleep(60);
         }
+        printf("\n\nSession Terminated. Isiah is looking forward to seeing you again!\n");
     }
 }
